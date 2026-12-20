@@ -161,6 +161,12 @@ re-scraping when the question is "has the price moved?".
   ("SEA-KOA Dec 8-15, 2A+2C nonstop") and tag it by trip (e.g. `big-island-dec-2026`) plus `flights`/`lodging`.
   Build the URL with the same patterns as the search skills (`references/sites.md`), including traveler counts and
   the nonstop filter, so the tracked page matches what was quoted.
+- **Kayak watches always get an XPath filter — never create one without it.** A whole-page watch records ads and
+  rotating listings, not the fare. Current filter (Dec 2026), which captures the "Cheapest $X" sort tab:
+  `xpath1://input[@aria-label='Cheapest']/ancestor::label[1]`. Key it on the `aria-label`, not Kayak's generated
+  class names. The older `//div[contains(@aria-label,'Cheapest')]//div//div[position()=2]//span[1]` broke when Kayak
+  moved the label onto an `<input>` ("no filters were found"). After creating or editing a watch, run
+  `recheck_watches` with `wait` and confirm with `get_snapshot` that the snapshot is just the price line.
 - **Reading:** `get_changes` with a date range and a trip tag answers "what moved?"; `line_timeline` /
   `find_change` date a specific fare. Report changes per person as well as total (see Budget).
 - **Writes:** read-only tools are fine anytime. Create, update or recheck watches only when the user asks.
