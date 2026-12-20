@@ -161,11 +161,14 @@ re-scraping when the question is "has the price moved?".
   ("SEA-KOA Dec 8-15, 2A+2C nonstop") and tag it by trip (e.g. `big-island-dec-2026`) plus `flights`/`lodging`.
   Build the URL with the same patterns as the search skills (`references/sites.md`), including traveler counts and
   the nonstop filter, so the tracked page matches what was quoted.
-- **Kayak flight watches need the price filter:** always pass
-  `include_filters: ["xpath1://div[contains(@aria-label, 'Cheapest')]//div//div[position()=2]//span[1]"]`
-  so only the "Cheapest" fare is tracked. Without it the whole page is diffed, and a check where results haven't
-  loaded yet reads as every flight "removed" — a false alert. Copy filters from existing watches in the
-  `Flight Price Tracker` tag when in doubt.
+- **Kayak watches always get an XPath filter — never create one without it.** Without it the whole page is diffed:
+  ads and rotating listings show up as changes, and a check where results haven't loaded yet reads as every flight
+  "removed" — a false alert. Current filter (Dec 2026), which captures the "Cheapest $X" sort tab:
+  `xpath1://input[@aria-label='Cheapest']/ancestor::label[1]`. Key it on the `aria-label`, not Kayak's generated
+  class names. The older `//div[contains(@aria-label,'Cheapest')]//div//div[position()=2]//span[1]` (still on some
+  paused watches in the `Flight Price Tracker` tag) broke when Kayak moved the label onto an `<input>` ("no filters
+  were found") — don't copy it. After creating or editing a watch, run `recheck_watches` with `wait` and confirm
+  with `get_snapshot` that the snapshot is just the price line.
 - **Reading:** `get_changes` with a date range and a trip tag answers "what moved?"; `line_timeline` /
   `find_change` date a specific fare. Report changes per person as well as total (see Budget).
 - **Writes:** read-only tools are fine anytime. Create, update or recheck watches only when the user asks.
