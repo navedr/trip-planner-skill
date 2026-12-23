@@ -133,6 +133,12 @@ Use the individual skills to populate the plan, **passing the dates and preferen
 4. **Restaurants** — search using destination, food preferences, and dietary restrictions. Find options near the selected hotel or planned attractions. Append to `restaurants` array.
 5. **Day-by-day itinerary** — organize attractions, restaurants, and activities into `itinerary`, respecting the user's pace preference.
 
+**Data sources:** each skill tries **api-anything first** (`../_api_anything.md`), then the Selenium Grid,
+then Playwright. Beyond the four searches above, use its trip extras where they help the plan:
+Kayak monthly route medians to judge a fare, Wikivoyage for a destination overview and tips,
+Eventbrite/Ticketmaster for events on the trip dates, timeanddate for public holidays (crowds,
+closures), weather.gov for US forecasts within a week of travel, and ECB rates for foreign trips.
+
 After each research step, update `trip-data.json` with the findings. Only update the relevant section — don't rewrite the entire file.
 
 **When something is finalized** (user books a flight, selects a hotel, confirms an itinerary day):

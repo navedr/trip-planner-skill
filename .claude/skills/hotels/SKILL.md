@@ -40,9 +40,25 @@ Determine from the user's message or the active plan (ask only if unclear):
 - **Budget** — per night range or overall budget
 - **Preferences** — pool, parking, breakfast, proximity to center, etc.
 
-### 2. Search for Hotels (Kayak)
+### 2. Search Order
 
-Search Kayak Hotels using Selenium Grid scripts (in `scripts/`) as the primary method. Connect to `http://192.168.68.168:4444/`. Fall back to Playwright MCP only if Selenium Grid is unavailable. Build the URL directly from search parameters — no form filling needed.
+**api-anything first, Selenium Grid for what it doesn't cover, Playwright MCP last.** See
+`../_api_anything.md` for ops, arguments and current status.
+
+- **Airbnb** (the household default): `airbnb search` returns the first page (~18 stays) with the
+  stay total and "rating (review count)" in under a second — use it for the candidate list (2b).
+- **Hotels:** `booking searchHotels` / `getRooms` (Booking.com, ratings out of 10) before the Kayak
+  Hotels page below; `trip listHotels` for a quick list without dates.
+- **Grid** for everything api-anything can't answer: Kayak Hotels prices, and on the shortlist the
+  must-haves search results don't show (A/C, free parking, two real beds, free-cancellation date,
+  host history).
+
+### 2a. Search Kayak Hotels (Grid)
+
+Search Kayak Hotels using Selenium Grid scripts (in `scripts/`), connecting through
+`create_driver()` in `../_selenium.py` (reads `SELENIUM_GRID_URL`; never hardcode a grid address).
+Fall back to Playwright MCP only if the Grid is unavailable. Build the URL directly from search
+parameters — no form filling needed.
 
 **URL pattern:**
 ```
@@ -65,7 +81,7 @@ https://www.kayak.com/hotels/{City},{State},{Country}-c{cityId}/{checkin}/{check
 
 **Steps (Selenium Grid):**
 1. Build the Kayak Hotels URL from search parameters
-2. Connect to Selenium Grid at `http://192.168.68.168:4444/` with Chrome
+2. Connect with `create_driver()` (Chrome on the Grid)
 3. Navigate to the constructed URL
 4. Wait for results to load
 5. Apply additional filters if needed (star rating, price range, amenities)
@@ -81,7 +97,22 @@ https://www.kayak.com/hotels/{City},{State},{Country}-c{cityId}/{checkin}/{check
 
 ### 2b. Search Airbnb (if applicable)
 
-If the user is interested in vacation rentals or neighborhood-specific stays, also search Airbnb. Use Selenium Grid scripts as the primary method; fall back to Playwright MCP if unavailable.
+If the user is interested in vacation rentals or neighborhood-specific stays, also search Airbnb.
+
+**First: api-anything** (no browser):
+```bash
+python3.13 .claude/skills/_api_anything.py airbnb search "loc=Kailua-Kona, HI" \
+    checkin=2027-03-31 checkout=2027-04-07 adults=3
+```
+- It takes **adults only**: pass adults + children old enough to need a bed, and say so with the results.
+- `price` is the total for the stay; divide for per-person. `rating` is "4.99 (202)" (stars, reviews).
+- Build links with `airbnb_url(id, checkin, checkout, adults, children)` from `../_api_anything.py`
+  (it decodes the base64 `id` into the numeric room id).
+- Filter to 50+ reviews and sort by review count, as below. Run once per area if several.
+
+**Then the Grid** for whatever search can't tell you: per-listing A/C, parking, real beds, cancellation
+cutoff and host — on the shortlist only — or the whole search if `airbnb search` fails. Fall back to
+Playwright MCP if the Grid is unavailable.
 
 **URL pattern:**
 ```
@@ -99,8 +130,8 @@ https://www.airbnb.com/s/{Neighborhood}--{City}--{State}/homes?checkin={YYYY-MM-
 - Dates, adults, children as query params
 
 **Steps (Selenium Grid):**
-1. Build the Airbnb URL for each recommended neighborhood
-2. Connect to Selenium Grid at `http://192.168.68.168:4444/` with Chrome
+1. Build the Airbnb URL for each recommended neighborhood (or each shortlisted listing)
+2. Connect with `create_driver()` (Chrome on the Grid)
 3. Navigate to the URL
 4. Extract listings — name, price per night, rating, review count, type (entire home, private room), amenities, **and the listing URL**
 5. **Always include a direct link to each listing.** Airbnb listing URLs follow the pattern `https://www.airbnb.com/rooms/{listing_id}?checkin={date}&checkout={date}&adults={N}&children={N}`. Extract the listing ID from the card's `<a>` href.

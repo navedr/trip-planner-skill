@@ -40,9 +40,20 @@ Determine from the user's message or the active plan (ask only if unclear):
 
 ### 2. Search for Attractions
 
-TripAdvisor blocks both Playwright and Selenium Grid. Use Google search as a proxy to find TripAdvisor attraction data without hitting TripAdvisor directly.
+**Order: api-anything first, Selenium Grid for what it doesn't cover, Playwright MCP last.** See
+`../_api_anything.md`.
 
-**Primary method: Selenium Grid** — use scripts in `scripts/` that connect to `http://192.168.68.168:4444/`. Fall back to Playwright MCP only if Selenium Grid is unavailable.
+**2a. api-anything (no browser):**
+- **Destination overview:** `wikivoyage getSummary title={destination}`, then `getSections` for its
+  See / Do / Eat / Get around sections — a quick map of what the area is known for.
+- **Ratings:** `google-maps searchPlaces "query=things to do {destination}"` (or a specific interest)
+  for Google rating and review count per place.
+- **Events during the trip dates:** `eventbrite listFeaturedEvents city=…`, `ticketmaster searchEvents q=…`.
+- **Holidays at the destination** (crowds, closures): `timeanddate getHolidays country=… year=…`.
+
+**2b. TripAdvisor via DuckDuckGo on the Grid:** TripAdvisor blocks both Playwright and the Grid, and
+api-anything doesn't cover it, so use a search engine as a proxy rather than hitting TripAdvisor directly.
+Use scripts in `scripts/`; fall back to Playwright MCP only if the Grid is unavailable.
 
 **DuckDuckGo as proxy for TripAdvisor (recommended):**
 ```

@@ -122,9 +122,28 @@ ssh 192.168.68.168 "cd ~/docker/trip-planner && docker compose pull && docker co
 
 ## Browser Automation
 
-### 1. Selenium Grid (default)
+**Lookup order: (0) api-anything → (1) Selenium Grid → (2) Playwright MCP.**
 
-**Always reach for the Grid first for any site lookup — ratings, reviews, prices, listings.** It is the primary research tool, not a last resort. `WebFetch` gets 403'd by Yelp and TripAdvisor, and web-search snippets routinely omit the numbers that matter (star ratings, review counts, menu prices). Do not fall back to search snippets and report a number as unavailable until the Grid has actually been tried.
+### 0. api-anything (first, where it covers the site)
+
+[api-anything](https://github.com/goodnight000/api-anything) turns sites without APIs into JSON reads,
+mostly over plain HTTP (under a second, no browser). **Try it first for anything it covers; fall back
+to the Grid when the op doesn't exist, fails, or can't answer the question.** Always go through the
+wrapper — `python3.13 .claude/skills/_api_anything.py <site> <op> key=value ...` or
+`from _api_anything import call` — which pins the npm version (needs Node ≥ 22.13) and sets
+`API_ANYTHING_LOCAL_ONLY=1` so nothing is shared with its public catalog. Don't run its `login`,
+`add` or `heal` commands unless the user asks.
+
+Which op to use for flights, lodging, places, events, weather and routes — and each op's last-tested
+status — is in **`.claude/skills/_api_anything.md`**; update it when an op starts or stops working.
+As of 2026-12-23: Airbnb `search` and Kayak `getRoutePrices` work; Google Flights `priceCalendar`
+(`drift`) and Kayak `getRouteDeals` (`auth`) don't. It does **not** cover family round-trip prices for
+exact dates (Kayak `/flights/` CAPTCHAs it), Yelp, TripAdvisor, or listing must-haves (A/C, parking,
+beds) — those stay on the Grid.
+
+### 1. Selenium Grid (default for anything api-anything doesn't cover)
+
+**Reach for the Grid before search snippets for any site lookup api-anything can't answer — ratings, reviews, prices, listings.** It is the primary browser tool, not a last resort. `WebFetch` gets 403'd by Yelp and TripAdvisor, and web-search snippets routinely omit the numbers that matter (star ratings, review counts, menu prices). Do not fall back to search snippets and report a number as unavailable until the Grid has actually been tried.
 
 **Connect via `create_driver()` in `.claude/skills/_selenium.py`** — never hardcode a grid address:
 

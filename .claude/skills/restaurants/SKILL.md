@@ -42,9 +42,20 @@ Determine from the user's message or the active plan (ask only if unclear):
 
 ### 2. Search for Restaurants
 
-Use Yelp as the primary source for restaurant discovery and reviews. Yelp works reliably with Selenium Grid.
+**Order: api-anything first, Selenium Grid for what it doesn't cover, Playwright MCP last.** See
+`../_api_anything.md`.
 
-**Primary method: Selenium Grid** — use scripts in `scripts/` that connect to `http://192.168.68.168:4444/`. Fall back to Playwright MCP only if Selenium Grid is unavailable.
+- **Candidates fast:** `google-maps searchPlaces "query={cuisine} restaurants {destination}"` returns ~20
+  places with Google rating and review count, no browser. Use it to build the candidate list. (The
+  Google Places API via `GOOGLE_API_KEY` is the official alternative, with hours and price level.)
+- **Yelp is still the bar** (the household rule is Yelp 4.0+ on the business page), and api-anything
+  doesn't cover Yelp — confirm each shortlisted place on Yelp through the Grid. If Yelp CAPTCHAs the
+  Grid, say so and fall back to Google ratings, labelled as such.
+- A restaurant's menu: `chownow getPublicMenu` if it orders through ChowNow; otherwise the Grid.
+
+**Yelp via the Grid:** use scripts in `scripts/`, connecting through `create_driver()` in
+`../_selenium.py` (reads `SELENIUM_GRID_URL`; never hardcode a grid address). Fall back to Playwright
+MCP only if the Grid is unavailable.
 
 **Yelp search URL:**
 ```
@@ -65,7 +76,7 @@ https://www.google.com/maps/search/restaurants+in+{destination}
 ```
 
 **Steps (Selenium Grid):**
-1. Connect to Selenium Grid at `http://192.168.68.168:4444/` with Chrome
+1. Connect with `create_driver()` (Chrome on the Grid)
 2. Navigate to Yelp search URL
 3. Extract restaurant data — name, rating, review count, cuisine, price level, neighborhood, review snippets
 4. Optionally navigate to Google Maps for hours, popular times, menu links

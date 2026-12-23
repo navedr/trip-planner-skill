@@ -42,9 +42,22 @@ Determine from the user's message or the active plan (ask only if unclear):
 
 ### 2. Search for Flights
 
-Search Kayak for flights. Build the URL directly from the search parameters — no form interaction needed.
+**Order: api-anything first, Selenium Grid for what it doesn't cover, Playwright MCP last.** See
+`../_api_anything.md` for ops, arguments and current status.
 
-**Primary method: Selenium Grid** — use the scripts in `scripts/` that connect to `http://192.168.68.168:4444/`. Kayak works reliably with Selenium Grid + Chrome. Fall back to Playwright MCP only if Selenium Grid is unavailable.
+**2a. api-anything (fast context, no browser):**
+- **Always** pull `kayak getRoutePrices` (e.g. `origin=Seattle-SEA destination=Kona-KOA`) and quote the
+  month's median next to any fare: "nonstop $567 vs a March median of $419". It's a per-person round
+  trip across all airlines and stops, so a nonstop above it can still be normal.
+- For "which dates are cheapest?", try `google-flights priceCalendar` (one-way, 1 adult) to shortlist
+  dates, then price the shortlist on Kayak. If it fails (it was `drift` on 2026-12-23), skip it.
+- `google-flights search` / `top` are one-way, 1 adult, economy — only for a quick look.
+
+**2b. Selenium Grid (family round-trip prices for exact dates):** api-anything can't do this — Kayak's
+`/flights/` pages CAPTCHA plain HTTP. Search Kayak, building the URL directly from the search
+parameters — no form interaction needed. Use the scripts in `scripts/`, which connect through
+`create_driver()` in `../_selenium.py` (reads `SELENIUM_GRID_URL`; never hardcode a grid address).
+Fall back to Playwright MCP only if the Grid is unavailable.
 
 **URL pattern:**
 ```
@@ -66,7 +79,7 @@ https://www.kayak.com/flights/{origin}-{destination}/{departure}/{return}/{passe
 
 **Steps (Selenium Grid):**
 1. Build the Kayak URL from the search parameters
-2. Connect to Selenium Grid at `http://192.168.68.168:4444/` with Chrome
+2. Connect with `create_driver()` (Chrome on the Grid)
 3. Navigate to the constructed URL
 4. Wait for results to load (Kayak has a loading animation while fetching prices)
 5. Extract flight options — airline, times, duration, stops, price, booking source
