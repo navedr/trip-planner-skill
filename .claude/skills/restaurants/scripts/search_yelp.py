@@ -4,7 +4,7 @@ Usage:
     python search_yelp.py --destination "Salt Lake City, UT" --cuisine "Indian" --sort rating
     python search_yelp.py --destination "Salt Lake City, UT" --family-friendly --sort rating
 
-Connects to the Selenium Grid at SELENIUM_GRID_URL env var (default: http://192.168.68.168:4444/)
+Connects through create_driver() in .claude/skills/_selenium.py, which picks the least busy grid from the SELENIUM_GRID_URL(S) env vars
 """
 
 import argparse

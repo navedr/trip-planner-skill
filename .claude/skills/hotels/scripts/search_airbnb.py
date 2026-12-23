@@ -6,7 +6,7 @@ Usage:
         --checkin 2026-05-26 --checkout 2026-06-02 \
         --adults 2 --children 2 --children-ages 2,9
 
-Connects to the Selenium Grid at SELENIUM_GRID_URL env var (default: http://192.168.68.168:4444/)
+Connects through create_driver() in .claude/skills/_selenium.py, which picks the least busy grid from the SELENIUM_GRID_URL(S) env vars
 """
 
 import argparse
@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from _selenium import create_driver, DEFAULT_GRID_URL  # noqa: E402
+from _selenium import create_driver  # noqa: E402
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait

@@ -10,7 +10,7 @@ Environment variables:
     MODEL: Model name / deployment name (default: gpt-5 for openai, gpt-4o for azure_openai)
     BASE_URL: Base URL override (openai) or Azure resource endpoint (azure_openai)
     API_VERSION: Azure OpenAI API version (default: 2024-12-01-preview)
-    SELENIUM_GRID_URL: Selenium Grid URL (default: http://192.168.68.168:4444)
+    SELENIUM_GRID_URLS / SELENIUM_GRID_URL: Selenium Grid URL(s), comma-separated; required for searches
     PLANS_DIR: Plans directory (default: ./plans)
     JWT_SECRET: Secret key for JWT tokens
     ENCRYPTION_KEY: Fernet key for API key encryption
@@ -116,7 +116,7 @@ def _get_default_agent() -> TravelAgent | None:
     model = os.environ.get("MODEL") or None
     base_url = os.environ.get("BASE_URL") or None
     api_version = os.environ.get("API_VERSION") or None
-    grid_url = os.environ.get("SELENIUM_GRID_URL", "http://192.168.68.168:4444")
+    grid_url = None  # create_driver() reads SELENIUM_GRID_URL* itself
 
     provider = make_provider(provider_type, api_key, model, base_url, api_version=api_version)
     _default_agent = TravelAgent(
@@ -165,7 +165,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
             request.model,
             request.base_url,
         )
-        grid_url = os.environ.get("SELENIUM_GRID_URL", "http://192.168.68.168:4444")
+        grid_url = None  # create_driver() reads SELENIUM_GRID_URL* itself
         agent = TravelAgent(
             provider=provider, grid_url=grid_url, plans_dir=_default_plans_dir, storage=make_storage()
         )

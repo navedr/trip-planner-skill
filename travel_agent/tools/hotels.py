@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import urllib.parse
 
-from ._selenium import DEFAULT_GRID_URL, create_driver
+from ._selenium import create_driver
 
 _HOTEL_SELECTORS = [
     '[class*="nrc6"]',
@@ -41,7 +41,7 @@ def search_kayak_hotels(
     children_ages: list[int] | None = None,
     city_id: str | None = None,
     sort: str = "rank_a",
-    grid_url: str = DEFAULT_GRID_URL,
+    grid_url=None,
 ) -> dict:
     """Search Kayak for hotels and return structured results.
 
@@ -124,7 +124,7 @@ def search_airbnb(
     children_ages: list[int] | None = None,
     price_max: int | None = None,
     min_bedrooms: int | None = None,
-    grid_url: str = DEFAULT_GRID_URL,
+    grid_url=None,
 ) -> dict:
     """Search Airbnb for vacation rentals and return structured results.
 

@@ -29,7 +29,7 @@ class Valves(BaseModel):
         default="medium", description="Reasoning effort: 'low', 'medium', 'high' (OpenAI models)"
     )
     selenium_grid_url: str = Field(
-        default="http://192.168.68.168:4444", description="Selenium Grid URL"
+        default="", description="Selenium Grid URL(s), comma-separated. Empty: use the SELENIUM_GRID_URL(S) env vars"
     )
     plans_directory: str = Field(
         default="./plans", description="Directory to store trip plans"
@@ -57,7 +57,7 @@ class Pipe:
             )
             self._agent = TravelAgent(
                 provider=provider,
-                grid_url=self.valves.selenium_grid_url,
+                grid_url=self.valves.selenium_grid_url or None,
                 plans_dir=self.valves.plans_directory,
             )
         return self._agent

@@ -10,7 +10,7 @@ Environment variables:
     MODEL: Model name (default: gpt-5 for openai, gpt-4o for azure_openai, claude-sonnet-4-20250514 for anthropic)
     BASE_URL: Base URL override (for openai) or Azure resource endpoint (for azure_openai)
     API_VERSION: Azure OpenAI API version (default: 2024-12-01-preview)
-    SELENIUM_GRID_URL: Selenium Grid URL (default: http://192.168.68.168:4444)
+    SELENIUM_GRID_URLS / SELENIUM_GRID_URL: Selenium Grid URL(s), comma-separated; required for searches
     PLANS_DIR: Plans directory (default: ./plans)
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ def main() -> None:
     model = os.environ.get("MODEL") or None
     base_url = os.environ.get("BASE_URL") or None
     reasoning_effort = os.environ.get("REASONING_EFFORT", "medium")
-    grid_url = os.environ.get("SELENIUM_GRID_URL", "http://192.168.68.168:4444")
+    grid_url = None  # create_driver() reads SELENIUM_GRID_URL* itself
     plans_dir = os.environ.get("PLANS_DIR", "./plans")
 
     if not api_key:

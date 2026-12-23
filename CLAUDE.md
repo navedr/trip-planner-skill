@@ -48,7 +48,7 @@ uvicorn travel_agent.adapters.fastapi_app:app
 # OpenWebUI — paste adapters/openwebui_pipe.py into Admin > Functions
 ```
 
-**Config (env vars or OpenWebUI Valves):** `LLM_PROVIDER` (openai | azure_openai | anthropic), `API_KEY`, `MODEL`, `BASE_URL`, `API_VERSION` (Azure only), `REASONING_EFFORT` (default: medium), `SELENIUM_GRID_URL`, `PLANS_DIR`
+**Config (env vars or OpenWebUI Valves):** `LLM_PROVIDER` (openai | azure_openai | anthropic), `API_KEY`, `MODEL`, `BASE_URL`, `API_VERSION` (Azure only), `REASONING_EFFORT` (default: medium), `SELENIUM_GRID_URL` / `SELENIUM_GRID_URLS` (one or more grids, no default), `PLANS_DIR`
 
 ### Search vs Plan Mode
 
@@ -150,17 +150,29 @@ beds) — those stay on the Grid.
 ```python
 import sys; sys.path.insert(0, ".claude/skills")
 from _selenium import create_driver
-driver = create_driver()          # reads SELENIUM_GRID_URL
+driver = create_driver()          # picks the least busy grid from the SELENIUM_GRID_URL* env vars
 try:
     driver.get(url); time.sleep(9)
     body = driver.find_element(By.TAG_NAME, "body").text
 finally:
-    driver.quit()
+    driver.quit()                 # always: a leaked session holds a grid slot until it times out
 ```
 
-- **`SELENIUM_GRID_URL` is the source of truth.** It points at a remote authenticated grid reachable from anywhere, including cloud/web sessions. `_prepare_grid_url()` handles the credentials, the `@` inside the password, and the http→https upgrade for non-local hosts.
-- The hardcoded fallback `http://192.168.68.168:4444` is **butler on the home LAN** — unreachable from Claude Code on the web or any remote container. A failure against that address means the env var wasn't read; it does **not** mean the Grid is down.
-- All tools also accept an explicit `grid_url` parameter.
+- **Grids come only from env vars** — there is no built-in default. `SELENIUM_GRID_URLS` (comma-separated),
+  `SELENIUM_GRID_URL`, and any `SELENIUM_GRID_URL_<suffix>` are combined. Unset → `GridNotConfigured`
+  with a clear message (not a hang against an unreachable address). They point at remote authenticated grids
+  reachable from anywhere, including cloud/web sessions. `_prepare_grid_url()` handles the credentials, the
+  `@` inside the password, and the http→https upgrade for non-local hosts.
+- **Multiple grids divide the work:** each `create_driver()` asks every grid's `/status` for free slots and
+  starts the session on the one with the most (counting sessions this process is still starting there),
+  moving on to the next grid if one fails. So independent searches can run in parallel threads, one driver
+  each; `driver.grid_url` says where it landed. `python3.13 .claude/skills/_selenium.py` prints each grid's
+  free/total slots.
+- **A grid with no free slot queues new sessions** instead of refusing them, and a killed script leaves its
+  session holding the slot. If searches hang, check the slots and close stale sessions you started.
+- `http://192.168.68.168:4444` is **butler on the home LAN**: only `docker-compose.yml` uses it, as the
+  production default. It's unreachable from Claude Code on the web or any remote container.
+- All tools also accept an explicit `grid_url` parameter: a URL, a comma-separated list, or a list.
 - Works reliably on Kayak, Yelp, Airbnb. For Yelp, `?sort_by=rating_asc` surfaces the critical reviews.
 
 **TripAdvisor:** Blocks all automated browsers, Grid included — serves an empty page shell. Proxy through **DuckDuckGo**, not Google: `https://duckduckgo.com/html/?q=site:tripadvisor.com+"{query}"` (selectors `.result, .web-result, #links > div`). Google blocks the Grid's datacenter exit IP with an "unusual traffic" interstitial. DuckDuckGo gives URLs, titles, snippets and review counts but **not** star ratings — use Yelp for ratings.

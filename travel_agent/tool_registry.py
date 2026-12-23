@@ -478,7 +478,7 @@ def execute_tool(name: str, arguments: dict, config: dict) -> str:
 
 
 def _dispatch(name: str, args: dict, config: dict) -> Any:
-    grid_url = config.get("grid_url", "")
+    grid_url = config.get("grid_url") or None  # None: create_driver() reads SELENIUM_GRID_URL*
     use_firecrawl = config.get("scraping_provider") == "firecrawl"
     plans_dir = config.get("plans_dir", "./plans")
 

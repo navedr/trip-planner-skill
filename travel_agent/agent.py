@@ -16,7 +16,7 @@ class TravelAgent:
     def __init__(
         self,
         provider: LLMProvider,
-        grid_url: str = "http://192.168.68.168:4444",
+        grid_url: str | None = None,  # URL(s); None = SELENIUM_GRID_URL* env vars
         plans_dir: str = "./plans",
         storage=None,
     ):

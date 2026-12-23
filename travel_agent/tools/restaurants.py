@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import urllib.parse
 
-from ._selenium import DEFAULT_GRID_URL, create_driver
+from ._selenium import create_driver
 
 
 def _build_yelp_url(
@@ -37,7 +37,7 @@ def search_restaurants(
     sort: str = "rating",
     family_friendly: bool = False,
     price: int | None = None,
-    grid_url: str = DEFAULT_GRID_URL,
+    grid_url=None,
 ) -> dict:
     """Search Yelp for restaurants and return structured results.
 

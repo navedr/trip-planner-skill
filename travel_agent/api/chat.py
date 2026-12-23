@@ -96,7 +96,7 @@ def _build_agent(user: User, trip_id: str | None, db: Session) -> TravelAgent:
         raise ValueError("No API key configured — set one in Settings or configure DEFAULT_API_KEY env var")
 
     provider = make_provider(provider_type, api_key, model, base_url, api_version=api_version)
-    grid_url = os.environ.get("SELENIUM_GRID_URL", "http://192.168.68.168:4444")
+    grid_url = None  # create_driver() reads SELENIUM_GRID_URL* itself
     plans_dir = os.environ.get("PLANS_DIR", "./plans")
 
     agent = TravelAgent(provider=provider, grid_url=grid_url, plans_dir=plans_dir)

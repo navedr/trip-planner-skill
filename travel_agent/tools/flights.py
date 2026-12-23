@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import time
 
-from ._selenium import DEFAULT_GRID_URL, create_driver
+from ._selenium import create_driver
 
 
 _TIME_RE = re.compile(r'^\d+:\d+\s*(am|pm)\s*[–\-]\s*\d+:\d+\s*(am|pm)', re.I)
@@ -122,7 +122,7 @@ def search_flights(
     nonstop=False,
     sort="bestflight_a",
     depart_after=None,
-    grid_url=DEFAULT_GRID_URL,
+    grid_url=None,
 ):
     """Search Kayak for flights and return structured results.
 

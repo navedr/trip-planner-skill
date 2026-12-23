@@ -3,7 +3,7 @@
 Usage:
     python search_tripadvisor.py --destination "Salt Lake City" --cuisine "Indian"
 
-Connects to the Selenium Grid at SELENIUM_GRID_URL env var (default: http://192.168.68.168:4444/)
+Connects through create_driver() in .claude/skills/_selenium.py, which picks the least busy grid from the SELENIUM_GRID_URL(S) env vars
 """
 
 import argparse

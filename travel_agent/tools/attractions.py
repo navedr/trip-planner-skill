@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import urllib.parse
 
-from ._selenium import DEFAULT_GRID_URL, create_driver
+from ._selenium import create_driver
 
 
 def _build_search_url(destination: str, interest: str | None) -> str:
@@ -25,7 +25,7 @@ def _build_search_url(destination: str, interest: str | None) -> str:
 def search_attractions(
     destination: str,
     interest: str | None = None,
-    grid_url: str = DEFAULT_GRID_URL,
+    grid_url=None,
 ) -> dict:
     """Search DuckDuckGo for TripAdvisor attraction results and return snippets.
 

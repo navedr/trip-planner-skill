@@ -99,7 +99,8 @@ uvicorn travel_agent.adapters.fastapi_app:app
 | `API_KEY` | — | API key (required) |
 | `MODEL` | `gpt-5` | Model name |
 | `REASONING_EFFORT` | `medium` | `low`, `medium`, `high` (OpenAI models) |
-| `SELENIUM_GRID_URL` | `http://192.168.68.168:4444` | Selenium Grid endpoint |
+| `SELENIUM_GRID_URL` | — (compose: `http://192.168.68.168:4444`) | Selenium Grid endpoint |
+| `SELENIUM_GRID_URLS` | — | Several grids, comma-separated; sessions go to the one with the most free slots |
 | `PLANS_DIR` | `./plans` | Where trip plans are stored |
 
 ## Shared Source of Truth
@@ -117,7 +118,7 @@ The agent also knows about existing plans on disk. Say "find airbnbs for my SLC 
 
 ## Browser Automation
 
-**Selenium Grid (default)** — Chrome on a remote grid. Kayak, Yelp, Airbnb, and Google all work reliably. Each tool accepts a `grid_url` parameter.
+**Selenium Grid (default)** — Chrome on one or more remote grids, set by `SELENIUM_GRID_URL` / `SELENIUM_GRID_URLS` (there is no built-in default). With several grids, each new browser session goes to the grid with the most free slots. Kayak, Yelp, Airbnb, and Google all work reliably. Each tool accepts a `grid_url` parameter (a URL or comma-separated list).
 
 **Playwright MCP (Claude Code fallback)** — Built-in to Claude Code. Used when Selenium Grid is unavailable.
 
