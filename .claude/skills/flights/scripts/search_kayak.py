@@ -27,6 +27,7 @@ _TIME_RE = re.compile(r'^\d+:\d+\s*(am|pm)\s*[–\-]\s*\d+:\d+\s*(am|pm)', re.I)
 _NAME_LINE_RE = re.compile(r'^[A-Za-z][A-Za-z &\.\-]{2,49}$')  # text-only line, no digits/$
 _PRICE_PP_RE = re.compile(r'\$([0-9,]+)\s*/\s*person', re.I)
 _PRICE_TOTAL_RE = re.compile(r'\$([0-9,]+)\s*total', re.I)
+_PRICE_BARE_RE = re.compile(r'^\s*\$([0-9,]+)\s*$', re.M)
 _STOPS_RE = re.compile(r'(nonstop|\d+\s*stop)', re.I)
 _DURATION_RE = re.compile(r'(\d+h\s*\d*m?)', re.I)
 
@@ -118,6 +119,12 @@ def parse_flights(body_text, max_results=15, depart_after=None):
         m = _PRICE_TOTAL_RE.search(block)
         if m:
             flight["price_total"] = "$" + m.group(1)
+
+        if "price_per_person" not in flight and "price_total" not in flight:
+            # One traveler: Kayak shows a bare "$501" line, with no "/ person" or "total".
+            m = _PRICE_BARE_RE.search(block)
+            if m:
+                flight["price_per_person"] = flight["price_total"] = "$" + m.group(1)
 
         if "price_per_person" in flight or "price_total" in flight:
             if min_hour < 0 or _depart_hour(stripped) >= min_hour:
