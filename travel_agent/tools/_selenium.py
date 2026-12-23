@@ -215,6 +215,16 @@ def install_cleanup() -> None:
             pass
 
 
+def page_text(driver) -> str:
+    """The page's visible text, fast. Use this instead of driver.find_element("tag name", "body").text.
+
+    element.text runs Selenium's getVisibleText atom, which walks every node in JavaScript; on heavy pages
+    like Kayak results it takes minutes (and a Cloudflare-fronted grid cuts any command off at 120 s).
+    The browser's own innerText returns the same text in well under a second.
+    """
+    return driver.execute_script("return document.body ? document.body.innerText : ''") or ""
+
+
 def create_driver(grid_url=None) -> webdriver.Remote:
     """Create a Chrome Remote WebDriver (configured to avoid bot detection) on the least busy grid.
 

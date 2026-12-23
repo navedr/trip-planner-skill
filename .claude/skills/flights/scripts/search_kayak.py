@@ -20,7 +20,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from _selenium import grid_urls, install_cleanup, run_parallel  # noqa: E402
+from _selenium import grid_urls, install_cleanup, page_text, run_parallel  # noqa: E402
 
 
 _TIME_RE = re.compile(r'^\d+:\d+\s*(am|pm)\s*[–\-]\s*\d+:\d+\s*(am|pm)', re.I)
@@ -151,7 +151,7 @@ def _wait_for_prices(driver, depart_after, log):
     prev_sig = None
     body_text = ""
     while time.time() < deadline:
-        body_text = driver.find_element("tag name", "body").text
+        body_text = page_text(driver)
         cur = parse_flights(body_text, depart_after=depart_after)
         sig = (len(cur), tuple(f.get("price_total") or f.get("price_per_person", "") for f in cur))
         if sig[0] > 0 and sig == prev_sig:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import time
 
-from ._selenium import create_driver
+from ._selenium import create_driver, page_text
 
 
 _TIME_RE = re.compile(r'^\d+:\d+\s*(am|pm)\s*[–\-]\s*\d+:\d+\s*(am|pm)', re.I)
@@ -155,7 +155,7 @@ def search_flights(
         prev_sig = None
         body_text = ""
         while _t.time() < deadline:
-            body_text = driver.find_element("tag name", "body").text
+            body_text = page_text(driver)
             results_now = _parse_flights(body_text, depart_after=depart_after)
             sig = (
                 len(results_now),

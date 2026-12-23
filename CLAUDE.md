@@ -149,11 +149,11 @@ beds) — those stay on the Grid.
 
 ```python
 import sys; sys.path.insert(0, ".claude/skills")
-from _selenium import create_driver
+from _selenium import create_driver, page_text
 driver = create_driver()          # picks the least busy grid from the SELENIUM_GRID_URL* env vars
 try:
     driver.get(url); time.sleep(9)
-    body = driver.find_element(By.TAG_NAME, "body").text
+    body = page_text(driver)      # NOT find_element("body").text — see below
 finally:
     driver.quit()                 # always: a leaked session holds a grid slot until it times out
 ```
@@ -173,6 +173,10 @@ finally:
   it): Kayak flights `--dates D1:R1 D2:R2 …`, Kayak hotels `--dates CI:CO …`, Airbnb several
   `--neighborhood`s × `--dates`, Yelp several `--cuisine`s, TripAdvisor several `--cuisine`/`--interest`s.
   Prefer one batched call over several separate runs. New scripts should use `run_parallel()` too.
+- **Read page text with `page_text(driver)`** (the browser's `innerText`), never `find_element("body").text`:
+  Selenium's `.text` walks every node in JavaScript and takes **minutes** on Kayak (measured 125 s+ vs 0.3 s),
+  and a Cloudflare-fronted grid cuts any single command off at 120 s (error 524). Same for `.text` on any
+  large element — pull text with `execute_script` instead.
 - **Browsers are closed on exit:** `create_driver()` tracks every browser it opens and closes leftovers at
   exit; scripts call `install_cleanup()` so a timeout or Ctrl-C closes them as well.
 - **A grid with no free slot queues new sessions** instead of refusing them, and a killed script leaves its
