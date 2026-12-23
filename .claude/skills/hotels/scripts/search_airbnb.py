@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from _selenium import create_driver  # noqa: E402
+from _selenium import install_cleanup, run_parallel  # noqa: E402
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -34,62 +34,73 @@ def build_airbnb_url(neighborhood, city, state, checkin, checkout, adults, child
     return url
 
 
+def scrape(driver, job):
+    """One Airbnb search. job = (neighborhood, checkin, checkout, url). Returns (url, results, screenshot)."""
+    neighborhood, checkin, checkout, url = job
+    driver.get(url)
+    time.sleep(8)
+    WebDriverWait(driver, 30).until(
+        EC.presence_of_element_located((By.CSS_SELECTOR, "[itemprop='itemListElement'], [data-testid='card-container']"))
+    )
+    results = driver.execute_script("""
+        const listings = [];
+        const cards = document.querySelectorAll('[itemprop="itemListElement"], [data-testid="card-container"]');
+        cards.forEach((card, i) => {
+            if (i >= 10) return;
+            listings.push(card.innerText);
+        });
+        return listings;
+    """)
+    shot = f"/tmp/airbnb-{neighborhood}-{checkin}.png"
+    driver.save_screenshot(shot)
+    return url, results, shot
+
+
+def _report(runs, label, noun):
+    for run in runs:
+        if len(runs) > 1:
+            print(f"\n=== {label(run['item'])}  (grid {run['grid'] or '-'})")
+        if run["error"]:
+            print(f"  Error: {run['error']}")
+            continue
+        url, results, shot = run["result"]
+        print(f"Search URL: {url}")
+        print(f"\nFound {len(results)} {noun}:\n")
+        for i, r in enumerate(results, 1):
+            print(f"--- {noun.split()[-1].rstrip('s').capitalize()} {i} ---")
+            print(r)
+            print()
+        print(f"Screenshot saved: {shot}")
+
+
 def search(args):
     children_ages = [int(a) for a in args.children_ages.split(",")] if args.children_ages else []
-    url = build_airbnb_url(
-        args.neighborhood, args.city, args.state,
-        args.checkin, args.checkout,
-        args.adults, args.children, children_ages,
-    )
-
-    driver = create_driver()
-
-    try:
-        print(f"Navigating to: {url}")
-        driver.get(url)
-
-        print("Waiting for results...")
-        time.sleep(8)
-
-        WebDriverWait(driver, 30).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "[itemprop='itemListElement'], [data-testid='card-container']"))
-        )
-
-        results = driver.execute_script("""
-            const listings = [];
-            const cards = document.querySelectorAll('[itemprop="itemListElement"], [data-testid="card-container"]');
-            cards.forEach((card, i) => {
-                if (i >= 10) return;
-                listings.push(card.innerText);
-            });
-            return listings;
-        """)
-
-        print(f"\nFound {len(results)} Airbnb listings:\n")
-        for i, result in enumerate(results, 1):
-            print(f"--- Listing {i} ---")
-            print(result)
-            print()
-
-        screenshot_path = f"/tmp/airbnb-{args.neighborhood}-{args.checkin}.png"
-        driver.save_screenshot(screenshot_path)
-        print(f"Screenshot saved: {screenshot_path}")
-
-        return results
-
-    finally:
-        driver.quit()
+    ranges = [tuple(d.split(":", 1)) for d in args.dates] if args.dates else [(args.checkin, args.checkout)]
+    # Every neighborhood × every date range, each in its own browser.
+    jobs = [(n, ci, co, build_airbnb_url(n, args.city, args.state, ci, co, args.adults, args.children,
+                                         children_ages))
+            for n in args.neighborhood for ci, co in ranges]
+    runs = run_parallel(scrape, jobs, parallel=args.parallel)
+    _report(runs, lambda j: f"{j[0]}, {args.city} {j[1]} to {j[2]}", "Airbnb listings")
+    return runs
 
 
 if __name__ == "__main__":
+    install_cleanup()
     parser = argparse.ArgumentParser(description="Search Airbnb for vacation rentals")
-    parser.add_argument("--neighborhood", required=True, help="Neighborhood (e.g., Sugar-House)")
+    parser.add_argument("--neighborhood", required=True, nargs="+",
+                        help="Neighborhood(s) (e.g., Sugar-House Downtown); several run in parallel")
     parser.add_argument("--city", required=True, help="City (e.g., Salt-Lake-City)")
     parser.add_argument("--state", required=True, help="State/Country (e.g., UT)")
-    parser.add_argument("--checkin", required=True, help="Check-in date (YYYY-MM-DD)")
-    parser.add_argument("--checkout", required=True, help="Check-out date (YYYY-MM-DD)")
+    parser.add_argument("--checkin", help="Check-in date (YYYY-MM-DD)")
+    parser.add_argument("--checkout", help="Check-out date (YYYY-MM-DD)")
+    parser.add_argument("--dates", nargs="+", metavar="CHECKIN:CHECKOUT",
+                        help="Several stays to search in parallel, e.g. 2027-03-17:2027-03-24 2027-03-31:2027-04-07")
+    parser.add_argument("--parallel", type=int, help="Max searches at once (default: free grid slots)")
     parser.add_argument("--adults", type=int, default=2, help="Number of adults")
     parser.add_argument("--children", type=int, default=0, help="Number of children")
     parser.add_argument("--children-ages", help="Comma-separated children ages (e.g., 2,9)")
     args = parser.parse_args()
+    if not args.dates and not (args.checkin and args.checkout):
+        parser.error("give --checkin and --checkout, or --dates")
     search(args)

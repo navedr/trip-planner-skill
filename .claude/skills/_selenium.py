@@ -8,19 +8,31 @@ Grids come only from environment variables (no built-in default), so work can be
 
 All of them are combined (duplicates dropped). With one grid, create_driver() connects to it directly.
 With several, it asks each grid's /status for free slots, picks the one with the most (counting
-sessions this process is still starting there), and moves on to the next grid if a session can't be
-created. Threads calling create_driver() at the same time are spread across grids that way.
+sessions this process is still starting there; ties broken at random so separate processes spread
+out), and moves on to the next grid if a session can't be created. Threads calling create_driver()
+at the same time are spread across grids that way. free_slots() totals the free slots, to size a
+thread pool so no session has to queue.
 
 Pass grid_url to target specific grids: a URL, a comma-separated list, or a list of URLs.
+
+Several searches at once: run_parallel(fn, items) gives each item its own browser (fn(driver, item)),
+as many at a time as the grids have free slots. Every browser create_driver() opens is closed when the
+process exits; call install_cleanup() in a script's __main__ so a kill (timeout, Ctrl-C) closes them
+too, instead of leaving grid slots held until the grid's session timeout.
 """
 
 from __future__ import annotations
 
+import atexit
 import base64
 import json
 import os
+import random
 import re
+import signal
+import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -40,7 +52,6 @@ _NOT_CONFIGURED = (
 
 _lock = threading.Lock()
 _starting: dict[str, int] = {}  # sessions this process is creating right now, per grid
-_turn = 0  # round-robin tie-breaker between equally free grids
 
 
 def _split(value) -> list[str]:
@@ -113,18 +124,28 @@ def grid_status(grid_url: str, timeout: float = 8) -> dict:
 
 
 def _order(urls: list[str]) -> list[str]:
-    """Grids sorted best-first: most free slots (minus sessions we're starting), then round-robin."""
-    global _turn
+    """Grids sorted best-first: reachable, most free slots (minus sessions we're starting), then random.
+
+    The random tie-break spreads separate processes (e.g. two scripts started at once) across equally
+    free grids instead of all picking the first one.
+    """
     with ThreadPoolExecutor(max_workers=min(8, len(urls))) as pool:
         statuses = list(pool.map(grid_status, urls))
     with _lock:
-        _turn += 1
-        turn = _turn
         def key(i):
             st = statuses[i]
             free = st["free"] - _starting.get(urls[i], 0)
-            return (0 if st["error"] is None else 1, -free, (i - turn) % len(urls))
+            return (0 if st["error"] is None else 1, -free, random.random())
         return [urls[i] for i in sorted(range(len(urls)), key=key)]
+
+
+def free_slots(grid_url=None) -> int:
+    """Total free browser slots across the configured grids (0 if none answer)."""
+    urls = grid_urls(grid_url)
+    if not urls:
+        return 0
+    with ThreadPoolExecutor(max_workers=min(8, len(urls))) as pool:
+        return sum(st["free"] for st in pool.map(grid_status, urls))
 
 
 def _connect(grid_url: str) -> webdriver.Remote:
@@ -138,6 +159,59 @@ def _connect(grid_url: str) -> webdriver.Remote:
         client_config = ClientConfig(remote_server_addr=clean_url, username=username, password=password)
         return webdriver.Remote(command_executor=clean_url, options=options, client_config=client_config)
     return webdriver.Remote(command_executor=clean_url, options=options)
+
+
+_open_drivers: set = set()  # browsers this process has open, closed on exit or kill
+
+
+def _track(driver: webdriver.Remote) -> webdriver.Remote:
+    """Register the driver and make its quit() unregister it (and never raise twice)."""
+    quit_ = driver.quit
+
+    def quit_and_forget():
+        with _lock:
+            _open_drivers.discard(driver)
+        try:
+            quit_()
+        except Exception:
+            pass
+
+    driver.quit = quit_and_forget
+    with _lock:
+        _open_drivers.add(driver)
+    return driver
+
+
+def close_all_browsers(timeout: float = 10) -> None:
+    """Quit every browser this process still has open, in parallel, waiting at most `timeout` seconds.
+
+    The cap matters: when a grid is slow, a quit() can hang on its HTTP call, and a kill handler that
+    waits on it would never exit. Unfinished quits are left to the grid's own session timeout.
+    """
+    with _lock:
+        drivers = list(_open_drivers)
+    threads = [threading.Thread(target=d.quit, daemon=True) for d in drivers]
+    for t in threads:
+        t.start()
+    deadline = time.monotonic() + timeout
+    for t in threads:
+        t.join(max(0, deadline - time.monotonic()))
+
+
+atexit.register(close_all_browsers)
+
+
+def install_cleanup() -> None:
+    """Close this process's browsers on SIGTERM / Ctrl-C too (call from a script's __main__)."""
+    def handler(signum, _frame):
+        close_all_browsers()
+        sys.stdout.flush()
+        os._exit(128 + signum)  # don't wait for worker threads stuck in a page load or sleep
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, handler)
+        except ValueError:  # not the main thread
+            pass
 
 
 def create_driver(grid_url=None) -> webdriver.Remote:
@@ -157,13 +231,42 @@ def create_driver(grid_url=None) -> webdriver.Remote:
         try:
             driver = _connect(url)
             driver.grid_url = _label(url)
-            return driver
+            return _track(driver)
         except Exception as exc:
             errors.append(f"{_label(url)}: {type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}")
         finally:
             with _lock:
                 _starting[url] -= 1
     raise RuntimeError("Could not start a browser on any Selenium Grid — " + "; ".join(errors))
+
+
+def run_parallel(fn, items, parallel=None, grid_url=None) -> list[dict]:
+    """Run fn(driver, item) for each item, each with its own browser on the least busy grid.
+
+    At most `parallel` at once (default: the grids' free slots, at least 1), so no session waits in a
+    grid's queue. Returns one dict per item, in input order:
+    {"item", "result", "error" (None or "Type: message"), "grid" (address the browser ran on)}.
+    """
+    items = list(items)
+
+    def work(item):
+        try:
+            driver = create_driver(grid_url)
+        except Exception as exc:
+            return {"item": item, "result": None, "error": f"{type(exc).__name__}: {exc}", "grid": None}
+        try:
+            return {"item": item, "result": fn(driver, item), "error": None, "grid": driver.grid_url}
+        except Exception as exc:
+            return {"item": item, "result": None, "error": f"{type(exc).__name__}: {exc}", "grid": driver.grid_url}
+        finally:
+            driver.quit()
+
+    workers = parallel or (free_slots(grid_url) if len(items) > 1 else 1)
+    workers = max(1, min(len(items), workers))
+    if workers == 1:
+        return [work(i) for i in items]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(work, items))
 
 
 if __name__ == "__main__":
@@ -173,3 +276,4 @@ if __name__ == "__main__":
         raise SystemExit(_NOT_CONFIGURED)
     for st in map(grid_status, urls):
         print(json.dumps(st))
+

@@ -165,9 +165,16 @@ finally:
   `@` inside the password, and the http→https upgrade for non-local hosts.
 - **Multiple grids divide the work:** each `create_driver()` asks every grid's `/status` for free slots and
   starts the session on the one with the most (counting sessions this process is still starting there),
-  moving on to the next grid if one fails. So independent searches can run in parallel threads, one driver
-  each; `driver.grid_url` says where it landed. `python3.13 .claude/skills/_selenium.py` prints each grid's
+  moving on to the next grid if one fails (ties broken at random, so separate processes spread out too);
+  `driver.grid_url` says where it landed. `python3.13 .claude/skills/_selenium.py` prints each grid's
   free/total slots.
+- **Batch searches so they split across grids.** Every Grid script takes several searches in one call and
+  runs them in parallel, one browser per free slot (`run_parallel()` in `_selenium.py`; `--parallel N` caps
+  it): Kayak flights `--dates D1:R1 D2:R2 …`, Kayak hotels `--dates CI:CO …`, Airbnb several
+  `--neighborhood`s × `--dates`, Yelp several `--cuisine`s, TripAdvisor several `--cuisine`/`--interest`s.
+  Prefer one batched call over several separate runs. New scripts should use `run_parallel()` too.
+- **Browsers are closed on exit:** `create_driver()` tracks every browser it opens and closes leftovers at
+  exit; scripts call `install_cleanup()` so a timeout or Ctrl-C closes them as well.
 - **A grid with no free slot queues new sessions** instead of refusing them, and a killed script leaves its
   session holding the slot. If searches hang, check the slots and close stale sessions you started.
 - `http://192.168.68.168:4444` is **butler on the home LAN**: only `docker-compose.yml` uses it, as the

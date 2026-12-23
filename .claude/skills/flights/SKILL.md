@@ -53,7 +53,9 @@ Determine from the user's message or the active plan (ask only if unclear):
   dates, then price the shortlist on Kayak. If it fails (it was `drift` on 2026-12-23), skip it.
 - `google-flights search` / `top` are one-way, 1 adult, economy — only for a quick look.
 
-**2b. Selenium Grid (family round-trip prices for exact dates):** api-anything can't do this — Kayak's
+**2b. Selenium Grid (family round-trip prices for exact dates):** comparing several weeks? Search them in
+one call — `scripts/search_kayak.py ... --dates 2027-03-17:2027-03-24 2027-03-31:2027-04-07` — so they run
+in parallel across the grids and end with a cheapest-per-week summary. api-anything can't do this — Kayak's
 `/flights/` pages CAPTCHA plain HTTP. Search Kayak, building the URL directly from the search
 parameters — no form interaction needed. Use the scripts in `scripts/`, which connect through
 `create_driver()` in `../_selenium.py` (reads `SELENIUM_GRID_URL`; never hardcode a grid address).

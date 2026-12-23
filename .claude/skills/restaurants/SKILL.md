@@ -53,7 +53,8 @@ Determine from the user's message or the active plan (ask only if unclear):
   Grid, say so and fall back to Google ratings, labelled as such.
 - A restaurant's menu: `chownow getPublicMenu` if it orders through ChowNow; otherwise the Grid.
 
-**Yelp via the Grid:** use scripts in `scripts/`, connecting through `create_driver()` in
+**Yelp via the Grid:** use scripts in `scripts/` (`search_yelp.py --cuisine Indian Peruvian Mexican` runs
+the cuisines in parallel across the grids), connecting through `create_driver()` in
 `../_selenium.py` (reads `SELENIUM_GRID_URL`; never hardcode a grid address). Fall back to Playwright
 MCP only if the Grid is unavailable.
 

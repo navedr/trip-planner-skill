@@ -14,7 +14,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from _selenium import create_driver  # noqa: E402
+from _selenium import install_cleanup, run_parallel  # noqa: E402
 
 
 def build_yelp_url(destination, cuisine, sort, family_friendly, price):
@@ -38,59 +38,66 @@ def build_yelp_url(destination, cuisine, sort, family_friendly, price):
     return url
 
 
-def search(args):
-    url = build_yelp_url(
-        args.destination, args.cuisine, args.sort,
-        args.family_friendly, args.price,
-    )
-
-    driver = create_driver()
-
-    try:
-        print(f"Navigating to: {url}")
-        driver.get(url)
-        time.sleep(8)
-        print(f"Title: {driver.title}")
-
-        results = driver.execute_script("""
-            const restaurants = [];
-            const items = document.querySelectorAll(
-                '[data-testid="serp-ia-card"], li[class*="border"], [class*="searchResult"]'
-            );
-            items.forEach((item, i) => {
-                if (i < 15) {
-                    const text = item.innerText.trim();
-                    if (text.length > 30) {
-                        restaurants.push(text.substring(0, 500));
-                    }
+def scrape(driver, job):
+    """One Yelp search. job = (cuisine, url). Returns (url, results, screenshot)."""
+    cuisine, url = job
+    driver.get(url)
+    time.sleep(8)
+    results = driver.execute_script("""
+        const restaurants = [];
+        const items = document.querySelectorAll(
+            '[data-testid="serp-ia-card"], li[class*="border"], [class*="searchResult"]'
+        );
+        items.forEach((item, i) => {
+            if (i < 15) {
+                const text = item.innerText.trim();
+                if (text.length > 30) {
+                    restaurants.push(text.substring(0, 500));
                 }
-            });
-            if (restaurants.length === 0) {
-                restaurants.push(document.body.innerText.substring(0, 4000));
             }
-            return restaurants;
-        """)
+        });
+        if (restaurants.length === 0) {
+            restaurants.push(document.body.innerText.substring(0, 4000));
+        }
+        return restaurants;
+    """)
+    shot = f"/tmp/yelp-{urllib.parse.quote((cuisine or 'all').replace(' ', '-'))}-{abs(hash(url)) % 10**6}.png"
+    driver.save_screenshot(shot)
+    return url, [f"(page title: {driver.title})"] + results, shot
 
-        print(f"\nFound {len(results)} results:\n")
+
+def _report(runs, label, noun):
+    for run in runs:
+        if len(runs) > 1:
+            print(f"\n=== {label(run['item'])}  (grid {run['grid'] or '-'})")
+        if run["error"]:
+            print(f"  Error: {run['error']}")
+            continue
+        url, results, shot = run["result"]
+        print(f"Search URL: {url}")
+        print(f"\nFound {len(results)} {noun}:\n")
         for i, r in enumerate(results, 1):
-            print(f"--- Restaurant {i} ---")
+            print(f"--- {noun.split()[-1].rstrip('s').capitalize()} {i} ---")
             print(r)
             print()
+        print(f"Screenshot saved: {shot}")
 
-        screenshot_path = f"/tmp/yelp-{args.destination.replace(' ', '-').replace(',', '')}.png"
-        driver.save_screenshot(screenshot_path)
-        print(f"Screenshot saved: {screenshot_path}")
 
-        return results
-
-    finally:
-        driver.quit()
+def search(args):
+    cuisines = args.cuisine or [None]
+    jobs = [(c, build_yelp_url(args.destination, c, args.sort, args.family_friendly, args.price)) for c in cuisines]
+    runs = run_parallel(scrape, jobs, parallel=args.parallel)
+    _report(runs, lambda j: f"{j[0] or 'Restaurants'} in {args.destination}", "results")
+    return runs
 
 
 if __name__ == "__main__":
+    install_cleanup()
     parser = argparse.ArgumentParser(description="Search Yelp for restaurants")
     parser.add_argument("--destination", required=True, help="City, State (e.g., 'Salt Lake City, UT')")
-    parser.add_argument("--cuisine", help="Cuisine type (e.g., Indian, Thai, Mexican)")
+    parser.add_argument("--cuisine", nargs="+",
+                        help="Cuisine type(s) (e.g., Indian Thai Peruvian); several run in parallel")
+    parser.add_argument("--parallel", type=int, help="Max searches at once (default: free grid slots)")
     parser.add_argument("--sort", default="rating", choices=["rating", "review_count", "recommended"])
     parser.add_argument("--family-friendly", action="store_true", help="Filter for kid-friendly restaurants")
     parser.add_argument("--price", type=int, choices=[1, 2, 3, 4], help="Price level (1=$, 2=$$, 3=$$$, 4=$$$$)")

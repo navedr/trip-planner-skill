@@ -110,7 +110,8 @@ python3.13 .claude/skills/_api_anything.py airbnb search "loc=Kailua-Kona, HI" \
   (it decodes the base64 `id` into the numeric room id).
 - Filter to 50+ reviews and sort by review count, as below. Run once per area if several.
 
-**Then the Grid** for whatever search can't tell you: per-listing A/C, parking, real beds, cancellation
+**Then the Grid** (`scripts/search_airbnb.py` takes several `--neighborhood`s and `--dates` in one call and
+runs them in parallel across the grids) for whatever search can't tell you: per-listing A/C, parking, real beds, cancellation
 cutoff and host — on the shortlist only — or the whole search if `airbnb search` fails. Fall back to
 Playwright MCP if the Grid is unavailable.
 
