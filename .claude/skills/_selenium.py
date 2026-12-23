@@ -109,7 +109,8 @@ def _label(grid_url: str) -> str:
 def grid_status(grid_url: str, timeout: float = 8) -> dict:
     """One grid's /status: {"grid", "ready", "free", "total", "error"}. Never raises."""
     clean, user, pw = _prepare_grid_url(grid_url)
-    req = urllib.request.Request(clean.rstrip("/") + "/status")
+    # A named User-Agent: Cloudflare-fronted grids reject Python's default one (error 1010, HTTP 403).
+    req = urllib.request.Request(clean.rstrip("/") + "/status", headers={"User-Agent": "trip-planner-grid-check/1.0"})
     if user:
         req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{pw or ''}".encode()).decode())
     try:

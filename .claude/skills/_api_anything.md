@@ -29,10 +29,10 @@ Status = last live check from a cloud session. Update it here when an op starts 
 ### Flights
 | Need | Op | Status | Notes |
 |---|---|---|---|
-| Is this fare good for the month? | `kayak getRoutePrices origin=Seattle-SEA destination=Kona-KOA` | ✅ 2026-12-23 | 12 monthly **median round-trip fares per person** from Kayak's last 12 months (all airlines/stops — a nonstop usually costs more). Route slugs: `City-IATA`, as in Kayak `/flight-routes/` URLs |
+| Is this fare good for the month? | `kayak getRoutePrices origin=Seattle-SEA destination=Kona-KOA` (or `Honolulu-HNL`) | ✅ 2026-12-23 | 12 monthly **median round-trip fares per person** from Kayak's last 12 months (all airlines/stops — a nonstop usually costs more). Route slugs: `City-IATA`, as in Kayak `/flight-routes/` URLs |
 | Featured deals on a route | `kayak getRouteDeals` | ❌ 2026-12-23 `auth` (login page) | Use `kiwi getRouteDeals` or the Grid |
-| Cheapest date in a window | `google-flights priceCalendar origin=SEA destination=KOA start=… end=…` | ❌ 2026-12-23 `drift` (heal failed) | One-way, 1 adult. When it works: shortlist dates here, then price the family on Kayak |
-| Flights for one date | `google-flights search` / `top` | untested | **One-way, 1 adult, economy only.** Fine for a quick look; family round-trip prices still come from Kayak via the Grid |
+| Cheapest date in a window | `google-flights priceCalendar origin=SEA destination=KOA start=… end=…` | ❌ 2026-12-23 `drift`, then `blocked` (Google reCAPTCHA, HTTP 429, from the cloud IP) | One-way, 1 adult. When it works: shortlist dates here, then price the family on Kayak |
+| Flights for one date | `google-flights search` / `top` | ❌ 2026-12-23 `blocked` (same reCAPTCHA) | **One-way, 1 adult, economy only.** Fine for a quick look; family round-trip prices still come from Kayak via the Grid |
 | **Family round-trip prices for exact dates** | — | not covered | **Grid** (`flights/scripts/search_kayak.py`). Kayak's `/flights/` pages CAPTCHA plain HTTP. Price tracking stays on CDIO |
 
 ### Lodging
